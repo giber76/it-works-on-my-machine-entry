@@ -21,16 +21,23 @@ import { join } from 'node:path';
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const entryPath = new URL('./entry.txt', import.meta.url);
+// Validate the entry before writing it: the gate takes UTF-8 text of
+// 1 to 200 characters, exactly one line with no trailing newline, and
+// at least one non-whitespace character. Fail loudly here rather than
+// shipping an entry the gate would refuse.
+function validateEntry(text: string): void {
+  if (text.length < 1 || text.length > 200) {
+    throw new Error(`entry is ${text.length} characters, outside the 1-200 gate`);
+  }
+  if (text.trim().length === 0) {
+    throw new Error('entry must contain at least one non-whitespace character');
+  }
+  if (text.endsWith('\n') || text.split('\n').length !== 1) {
+    throw new Error('entry must be exactly one line with no trailing newline');
+  }
+}
+
 const entry = readFileSync(entryPath, 'utf8');
-// The gate takes UTF-8 text of 1 to 200 characters: fail loudly here
-// rather than shipping an entry the gate would refuse.
-if (entry.length < 1 || entry.length > 200) {
-  throw new Error(`entry is ${entry.length} characters, outside the 1-200 gate`);
-}
-// The brief asks for exactly one line: refuse anything else rather
-// than shipping a malformed entry.
-if (entry.endsWith('\n') || entry.split('\n').length !== 1) {
-  throw new Error('entry must be exactly one line with no trailing newline');
-}
+validateEntry(entry);
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'entry.txt'), entry);
